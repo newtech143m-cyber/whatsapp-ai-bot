@@ -21,10 +21,14 @@ import { MECO_TOOLS, ADMIN_PROMPT, CUSTOMER_PROMPT, SECRETARY_PROMPT, ASSIST_PRO
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-// AI provider: zen (OpenCode Zen) | gemini | groq | openrouter | openai | claude
+// AI provider: apinex | zen (OpenCode Zen) | gemini | groq | openrouter | openai | claude
 // Dashboard-ka (Habaynta → AI) ayaa laga beddeli karaa; env-ku waa default.
-const ENV_PROVIDER = (process.env.AI_PROVIDER || 'zen').toLowerCase();
+const ENV_PROVIDER = (process.env.AI_PROVIDER || 'apinex').toLowerCase();
+// Apinex (OpenAI-compatible): Render → Environment → AI_API_KEY (ama APINEX_API_KEY)
+const APINEX_BASE = 'https://api.apinex.bond/v1';
+const APINEX_KEY = String(process.env.APINEX_API_KEY || process.env.AI_API_KEY || '').trim();
 const PROVIDERS = {
+  apinex:     { model: 'free/gpt-6-luna,free/gemini-4-hydrogen,free/qwen-3.8-max,free/glm-5.3-flash,free/muse-spark-1.3,free/deepseek-v4-flash-0731', base: APINEX_BASE },   // OpenAI-compatible (key: sk-apx…)
   pollinations: { model: 'gemini,openai,openai-large,mistral', base: 'https://text.pollinations.ai/openai', keyless: true },   // bilaash, key la'aan (GPT)
   zen:        { model: 'deepseek-v4-flash-free,qwen3.6-plus-free,mimo-v2.5-free,big-pickle', base: 'https://opencode.ai/zen/v1' },
   gemini:     { model: 'gemini-2.5-flash' },
@@ -36,9 +40,12 @@ const PROVIDERS = {
 function aiCfg() {
   const st = (typeof db !== 'undefined' && db.settings) || {};
   let provider = String(st.aiProvider || ENV_PROVIDER).toLowerCase();
-  if (!PROVIDERS[provider]) provider = 'zen';
+  if (!PROVIDERS[provider]) provider = ENV_PROVIDER in PROVIDERS ? ENV_PROVIDER : 'apinex';
   const sameAsEnv = provider === ENV_PROVIDER;
-  const key = st.aiKey || (sameAsEnv ? process.env.AI_API_KEY || '' : '');
+  let key = st.aiKey || (sameAsEnv ? process.env.AI_API_KEY || '' : '');
+  // Key Apinex ah (sk-apx…) oo provider kale lagu geliyay → provider-ka sax (apinex)
+  if (/^sk-apx/i.test(key)) provider = 'apinex';
+  if (!key && APINEX_KEY) { provider = 'apinex'; key = APINEX_KEY; }
   const modelStr = st.aiModel || (sameAsEnv && process.env.AI_MODEL) || PROVIDERS[provider].model;
   return { provider, key, base: PROVIDERS[provider].base, models: modelStr.split(',').map((x) => x.trim()).filter(Boolean) };
 }
@@ -86,19 +93,25 @@ function aiChain(forCustomer) {
   const mk = (p, m) => { const c = DIAG_CANDIDATES.find((x) => x.provider === p && x.model === m); return c ? { ...c, key: p === 'openrouter' ? orKey : c.key } : null; };
   if (pref.length) { const l = pref.map((x) => { const i = x.indexOf('/'); return mk(x.slice(0, i), x.slice(i + 1)); }).filter((c) => c && c.key); if (l.length) return l; }
   const chain = [];
-  const gk0 = geminiKey(); if (gk0) chain.push(...GEMINI_MODELS.map((model) => ({ provider: 'gemini', key: gk0, model })));   // ⭐ Gemini marka hore
-  chain.push(mk('pollinations', 'openai'));                                                                                       // kayd
-  // openrouter/free: tayo hoose (Ingiriis/fikir) → lama isticmaalo; haddii Pollinations mashquul yahay, jawaab kayd ah ayaa la bixinayaa
-  if (chain.length) return chain;
-  // 1) Pollinations — bilaash, key la'aan (GPT family, af-Soomaali wanaagsan)
-  if (db.settings.pollinations !== false) chain.push(...PROVIDERS.pollinations.model.split(',').map((model) => ({ provider: 'pollinations', key: 'free', base: PROVIDERS.pollinations.base, model })));
-  const gk = geminiKey();
-  if (gk) chain.push(...GEMINI_MODELS.map((model) => ({ provider: 'gemini', key: gk, model })));
+  const push = (...cs) => {
+    for (const c of cs) {
+      if (!c || !c.key) continue;
+      if (chain.some((x) => x.provider === c.provider && x.model === c.model)) continue;
+      chain.push(c);
+    }
+  };
+  // 1) Provider-ka la doortay (apinex / groq / openrouter / openai / zen …) — haddii key jiro
+  //    (hore key-ga AI_API_KEY lama isticmaalin, sababtoo ah chain-ku halkan ayuu ka soo noqday)
   const cfg = aiCfg();
-  if (cfg.key && cfg.provider !== 'pollinations' && !(cfg.provider === 'gemini' && cfg.key === gk)) {
+  if (cfg.key) {
     const models = forCustomer && !db.settings.aiModel && CUSTOMER_MODELS[cfg.provider] ? [...CUSTOMER_MODELS[cfg.provider], ...cfg.models] : cfg.models;
-    chain.push(...models.map((model) => ({ ...cfg, model })));
+    push(...models.map((model) => ({ ...cfg, model })));
   }
+  // 2) Gemini (af-Soomaali aad u fiican) — haddii key jiro
+  const gk = geminiKey();
+  if (gk) push(...GEMINI_MODELS.map((model) => ({ provider: 'gemini', key: gk, model })));
+  // 3) Pollinations — bilaash, key la'aan (kaydka ugu dambeeya; hal jawaab 45s kasta)
+  if (db.settings.pollinations !== false) push(...PROVIDERS.pollinations.model.split(',').map((model) => ({ provider: 'pollinations', key: 'free', base: PROVIDERS.pollinations.base, model })));
   return chain;
 }
 const cooldown = new Map();   // model → waqtiga la isku dayi karo (429 kadib)
@@ -106,7 +119,7 @@ async function tryModels(fn, forCustomer) {
   const chain = aiChain(forCustomer);
   if (!chain.length) throw new Error('AI lama helin — Dashboard → Habaynta → AI');
   let last;
-  const ready = chain.filter((c) => (cooldown.get(c.provider + c.model) || 0) < Date.now());
+  const ready = chain.filter((c) => c && (cooldown.get(c.provider + c.model) || 0) < Date.now());
   for (const c of (ready.length ? ready : chain)) {
     try { return stripThink(await fn(c)); }
     catch (e) {
@@ -849,7 +862,10 @@ async function handleAdmin(jid, text, m, sid = 'main') {
     const r = await mecoCall('chat_reply', { ticketNo: ck.toUpperCase(), body, from: 'admin' });
     return sendText(jid, r.error ? '⚠️ Lama dirin: ' + r.error : `✅ Waa loo diray *${r.customer}* (app-ka · ${r.ticketNo})`, sid);
   }
-  if (sid === 'main' && db.settings.mainMode !== 'auto') return;   // 🔇 WhatsApp 1: su'aalaha → WhatsApp 2 (0915191946)
+  // 🔇 WhatsApp 1 aamus (mainMode: silent) → macaamiisha lama jawaabo, laakiin "Message yourself" (lambarka bot-ka laftiisa) had iyo jeer waa la jawaabaa
+  const selfJid = userPart(ses(sid).sock?.user?.id);
+  const isSelfChat = !!selfJid && userPart(jid) === selfJid;
+  if (sid === 'main' && db.settings.mainMode !== 'auto' && !isSelfChat) return;
   currentAdminJid = jid; currentAdminSid = sid;
   return adminEngine(jid, text, sid);
   const h = adminHistory.get(sid + jid) || [];
