@@ -485,6 +485,7 @@ async function handleMessage(m, type, sid = 'main') {
 
   // MECO AI agent: "Message yourself", lambarada maamulaha, ama labada WhatsApp ee bot-ka midba midka kale
   if (isAdminMsg(m, phone, sid)) {
+    console.log(`📥 admin ${sid} · type=${type} · fromMe=${!!m.key.fromMe} · jid=${jid} · alt=${m.key.remoteJidAlt || '-'}`);
     if (type !== 'notify') return;
     return handleAdmin(jid, text, m, sid);
   }
@@ -863,9 +864,13 @@ async function handleAdmin(jid, text, m, sid = 'main') {
     return sendText(jid, r.error ? '⚠️ Lama dirin: ' + r.error : `✅ Waa loo diray *${r.customer}* (app-ka · ${r.ticketNo})`, sid);
   }
   // 🔇 WhatsApp 1 aamus (mainMode: silent) → macaamiisha lama jawaabo, laakiin "Message yourself" (lambarka bot-ka laftiisa) had iyo jeer waa la jawaabaa
-  const selfJid = userPart(ses(sid).sock?.user?.id);
-  const isSelfChat = !!selfJid && userPart(jid) === selfJid;
-  if (sid === 'main' && db.settings.mainMode !== 'auto' && !isSelfChat) return;
+  const x = ses(sid).sock;
+  const myIds = [x?.user?.id, x?.user?.lid].filter(Boolean).map(userPart);
+  const isSelfChat = [jid, m?.key?.remoteJidAlt].filter(Boolean).map(userPart).some((p) => myIds.includes(p));
+  if (sid === 'main' && db.settings.mainMode !== 'auto' && !isSelfChat) {
+    console.log(`🔇 ${sid} aamus — jid=${jid} (lambarka bot-ka: ${myIds.join(', ') || '-'})`);
+    return;
+  }
   currentAdminJid = jid; currentAdminSid = sid;
   return adminEngine(jid, text, sid);
   const h = adminHistory.get(sid + jid) || [];
