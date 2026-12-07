@@ -840,16 +840,19 @@ async function secretaryReply(chat, key, text) {
   const notify = () => {};   // 🔒 fariimaha gaarka ah cid kale looma gudbiyo — milkiiluhu telefoonkiisa ayuu ku arkaa
   let answer = null;
   if (!chat.secGreetAt || now - chat.secGreetAt > 24 * 3600 * 1000) {          // hal mar 24-kii saac
-    answer = `Soo dhawoow! 👋 Waa xoghayaha ${owner}. Maxaan kaa caawiyaa, mise isaga ayaan kuu gudbiyaa?`;
+    const nm = chat.name ? ' ' + chat.name : '';
+    answer = `Soo dhawoow${nm}! 👋 Waxaan ahay AI secretary ${owner}. Maxaan kaa caawiyaa? Iwaydii waxaad rabto — ha iga cabsan, waan kaaga jawaabayaa 😊`;
     chat.secGreetAt = now; chat.secForwardedAt = 0;
   } else if (wantsOwner(text, owner, chat.sid)) {
     if (!chat.secForwardedAt) { answer = `Waan u gudbiyay ✅ — ${owner} ayaa dhowaan kuu soo jawaabi doona.`; chat.secForwardedAt = now; chat.secNotifiedAt = 0; }
   } else {
-    // "adiga ila sheekayso" ama su'aal guud → AI (aqoon guud, diin, taariikh…) — si sax ah oo kooban
+    // "adiga ila sheekayso" ama su'aal guud → AI (aqoon guud, diin, taariikh, PDF…) — si sax ah oo kooban
     chat.aiChat = true;
+    currentAdminJid = jid; currentAdminSid = chat.sid;
     try {
-      const sys = SECRETARY_PROMPT(owner) + `\nWaqtiga hadda: ${nowTxt()}\nMagaca qofka (WhatsApp): ${chat.name || '—'}\nHorey ayaad isu sheegtay (xoghayaha ${owner}) — ha ku celin. Haddii uu kaa codsado inaad la sheekeysato, si diiran u aqbal oo ka jawaab su'aalihiisa.`;
-      answer = await tryModels((cfg) => callAI(cfg, sys, buildHistory(chat)), true);
+      const sys = SECRETARY_PROMPT(owner) + `\nWaqtiga hadda: ${nowTxt()}\nMagaca qofka (WhatsApp): ${chat.name || '—'}\nHorey ayaad isu sheegtay (xoghayaha ${owner}) — ha ku celin. Haddii uu kaa codsado inaad la sheekeysato, si diiran u aqbal oo ka jawaab su'aalihiisa.\nHaddii uu PDF rabo (text to pdf, prompt to pdf, ii samee pdf, ii qor pdf), isticmaal tool-ka text_to_pdf (title + text). AI-gu wuxuu qoraa qoraalka saxda ah, kadibna PDF modern oo headline sax ah leh ayuu u diraa.`;
+      answer = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined,
+        system: sys, history: buildHistory(chat), tools: DUKAAN_TOOLS, exec: execTool, maxSteps: 4 }));
     } catch (e) {
       console.error('Secretary AI:', e.message);
       answer = `Waan ka xumahay, hadda si buuxda uma jawaabi karo 🙏 — ${owner} ayaan u gudbinayaa.`;

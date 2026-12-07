@@ -3980,6 +3980,24 @@ function pdfDoc_(spec) {
 function pdfResult_(blob, text) {
   return { name: blob.getName(), b64: Utilities.base64Encode(blob.getBytes()), text: text || '' };
 }
+/** PDF blob → JPEG image (Google Drive thumbnail). null haddii uusan shaqayn. */
+function pdfToJpeg_(pdfBlob) {
+  try {
+    const file = DriveApp.createFile(pdfBlob);
+    Utilities.sleep(3000);
+    const thumbnailUrl = file.getThumbnailUrl();
+    if (!thumbnailUrl) { file.setTrashed(true); return null; }
+    const largeUrl = thumbnailUrl.replace(/=s\d+/, '=s1600');
+    const response = UrlFetchApp.fetch(largeUrl, { muteHttpExceptions: true });
+    if (response.getResponseCode() !== 200) { file.setTrashed(true); return null; }
+    const imageBlob = response.getBlob().setContentType('image/jpeg');
+    file.setTrashed(true);
+    return imageBlob;
+  } catch (e) {
+    console.error('pdfToJpeg_ error:', e.message);
+    return null;
+  }
+}
 function pdfInvoice_(invoice) {
   const st = settingsMap_();
   const want = String(invoice || '').trim().toLowerCase().replace(/^inv/, '');
@@ -3990,7 +4008,7 @@ function pdfInvoice_(invoice) {
   if (!s) return { error: 'Invoice lama helin: ' + (invoice || '') };
   const items = readAll_('SaleItems').filter(function (i) { return i.SaleId === s.ID; });
   const W = [40, 12, 14, 16];
-  return pdfResult_(pdfDoc_({
+  const r = pdfResult_(pdfDoc_({
     title: 'Rasiid / Invoice', subtitle: (st.shopName || '') + (st.shopPhone ? ' · Tel: ' + st.shopPhone : ''),
     fileName: 'Invoice-' + s.Invoice + '.pdf',
     blocks: [
@@ -4013,6 +4031,9 @@ function pdfInvoice_(invoice) {
       ], foot: [st.receiptFooter || 'Mahadsanid!'] }
     ]
   }), 'Invoice ' + s.Invoice);
+  const jpegBlob = pdfToJpeg_(Utilities.newBlob(Utilities.base64Decode(r.b64), 'application/pdf', r.name));
+  if (jpegBlob) { r.jpeg = Utilities.base64Encode(jpegBlob.getBytes()); r.jpegName = 'Invoice-' + s.Invoice + '.jpg'; }
+  return r;
 }
 function pdfQty_(n) { return fmt_(n).replace(/\.00$/, ''); }
 function pdfDay_(date, what) {
@@ -4068,7 +4089,7 @@ function pdfStock_(a) {
   const st = settingsMap_(), cur = st.currency || 'ETB';
   const s = botStock_(a);
   if (s.error) return s;
-  const W = [34, 16, 12, 14];
+  const W = [32, 8, 8, 12, 14];
   let totalWadar = 0;
   const rows = s.remaining.map(function (p) {
     const f = num_(p.factor) || 1;
@@ -4091,18 +4112,21 @@ function pdfStock_(a) {
     if (num_(qty) > 0 && num_(p.value) > 0) price = r2_(num_(p.value) / num_(qty));
     const wadar = r2_(num_(qty) * num_(price));
     totalWadar = r2_(totalWadar + wadar);
-    return [pdfPad_(p.product, W[0]), pdfPad_(pdfQty_(qty) + ' ' + unit, W[1]),
-      pdfRight_(fmt_(price), W[2]), pdfRight_(fmt_(wadar), W[3])];
+    return [pdfPad_(p.product, W[0]), pdfRight_(pdfQty_(qty), W[1]), pdfPad_(unit, W[2]),
+      pdfRight_(fmt_(price), W[3]), pdfRight_(fmt_(wadar), W[4])];
   });
-  const sold = (s.sold || []).map(function (i) { return [pdfPad_(i.product, 34) + pdfRight_(pdfQty_(i.qty), 8) + ' ' + pdfPad_(i.unit || '', 8) + pdfRight_(fmt_(i.total), 14)]; });
-  const recv = (s.received || []).map(function (i) { return [pdfPad_(i.product, 34) + pdfRight_(pdfQty_(i.qty), 8) + ' ' + pdfPad_(i.unit || '', 8) + '  (' + (i.from || '') + ')']; });
+  const sold = (s.sold || []).map(function (i) {
+    const price = num_(i.qty) > 0 ? r2_(num_(i.total) / num_(i.qty)) : 0;
+    return [pdfPad_(i.product, 32) + pdfRight_(pdfQty_(i.qty), 8) + ' ' + pdfPad_(i.unit || '', 8) + pdfRight_(fmt_(price), 12) + pdfRight_(fmt_(i.total), 14)];
+  });
+  const recv = (s.received || []).map(function (i) { return [pdfPad_(i.product, 32) + pdfRight_(pdfQty_(i.qty), 8) + ' ' + pdfPad_(i.unit || '', 8) + '  (' + (i.from || '') + ')']; });
   return pdfResult_(pdfDoc_({
     title: 'Alaabta ku hartay baqaarka — ' + s.branch,
     subtitle: (st.shopName || '') + ' · xisaabta ' + s.asOf,
     fileName: 'Baqaar-' + String(s.branch).replace(/[^A-Za-z0-9]+/g, '-') + '-' + s.date + '.pdf',
     blocks: [
       { h: 'ALAABTA HARTAY (' + s.branch + ')',
-        head: [pdfPad_('Alaab', W[0]), pdfPad_('Qty / Unit', W[1]), pdfRight_('Qiimo', W[2]), pdfRight_('Wadar', W[3])],
+        head: [pdfPad_('Alaab', W[0]), pdfRight_('Qty', W[1]), pdfPad_('Unit', W[2]), pdfRight_('Qiimo', W[3]), pdfRight_('Wadar', W[4])],
         rows: rows.length ? rows : [['(baqaarku waa madhan yahay)']],
         foot: ['WADARTA QIIMAHA: ' + fmt_(totalWadar) + ' ' + cur + ' · ' + s.inStock + ' nooc oo haray · ' + s.products + ' nooc oo diiwaangashan'] },
       { h: 'WAXA LAGA IIBIYAY ' + s.date,
@@ -4178,11 +4202,91 @@ function pdfMonthly_() {
     ]
   }), 'Bishan ' + fmt_(s.month.total) + ' ' + cur);
 }
+/** PDF qoraal ka (headline sax + jawaab nadiif ah) — text_to_pdf tool-ka. */
+function pdfFromText_(title, text, subtitle) {
+  const st = settingsMap_(), cur = st.currency || 'ETB';
+  const body = [];
+  const line = function (t, o) { body.push(Object.assign({ t: t }, o || {})); };
+  const rule = '--------------------------------------------------------------------------------------------------------------------';
+  if (title) line(String(title).toUpperCase(), { size: 14, font: 'F2', gap: 18 });
+  if (subtitle) line(String(subtitle), { size: 9, font: 'F1', gap: 12 });
+  line(rule, { size: 7.5, font: 'F3', gap: 14 });
+  String(text || '').split(/\n/).forEach(function (ln) {
+    const t = ln.trim();
+    if (!t) { line('', { gap: 6 }); return; }
+    // Headline detection: lines starting with # or ALL CAPS short lines
+    if (/^#{1,3}\s+/.test(t)) {
+      line(t.replace(/^#{1,3}\s+/, ''), { size: 12, font: 'F2', gap: 16 });
+      return;
+    }
+    if (t.length <= 60 && t === t.toUpperCase() && /[A-Z]/.test(t)) {
+      line(t, { size: 11.5, font: 'F2', gap: 16 });
+      return;
+    }
+    // Bullets
+    if (/^[-*•]\s+/.test(t)) {
+      pdfWrap_(t.replace(/^[-*•]\s+/, ''), 96).forEach(function (l, i) { line((i === 0 ? '•  ' : '    ') + l, { size: 9, font: 'F1', gap: 12 }); });
+      return;
+    }
+    pdfWrap_(t, 100).forEach(function (l) { line(l, { size: 9.5, font: 'F1', gap: 13 }); });
+  });
+  if (!body.length) line('(xog ma jirto)', { size: 9 });
+  const perPage = BOT.MAX_LINES - 7;
+  const total = Math.max(1, Math.ceil(body.length / perPage));
+  const pages = [];
+  for (let i = 0; i < total; i++) {
+    const lines = [];
+    lines.push({ t: (st.shopName || 'SAMAWADE').toUpperCase(), size: 14, font: 'F2' });
+    lines.push({ t: String(title || 'Document'), size: 11.5, font: 'F2' });
+    lines.push({ t: 'Taariikh: ' + now_() + '   ·   Bog ' + (i + 1) + '/' + total, size: 8, font: 'F1' });
+    lines.push({ t: rule, size: 7.5, font: 'F3', gap: 14 });
+    body.slice(i * perPage, (i + 1) * perPage).forEach(function (L) { lines.push(L); });
+    pages.push({ lines: lines });
+  }
+  const blob = pdfBytes_(pages, (title || 'document').replace(/[^A-Za-z0-9]+/g, '-') + '.pdf');
+  return pdfResult_(blob, (title || 'Document') + ' PDF');
+}
+/** PDF → Word (DOCX) via Google Drive conversion. */
+function pdfToWord_(b64, name) {
+  try {
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', (name || 'document') + '.pdf');
+    const file = DriveApp.createFile(blob);
+    // Convert to Google Doc
+    const converted = Drive.Files.copy({ title: (name || 'document'), mimeType: 'application/vnd.google-apps.document' }, file.getId(), { convert: true });
+    // Export as DOCX
+    const docx = DriveApp.getFileById(converted.id).getAs('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    const b64x = Utilities.base64Encode(docx.getBytes());
+    // cleanup
+    try { DriveApp.getFileById(file.getId()).setTrashed(true); } catch (e) {}
+    try { DriveApp.getFileById(converted.id).setTrashed(true); } catch (e) {}
+    return { name: (name || 'document') + '.docx', b64: b64x, text: 'Word (DOCX) diyaar' };
+  } catch (e) {
+    console.error('pdfToWord_ error:', e.message);
+    return { error: 'PDF→Word khaldan: ' + e.message };
+  }
+}
+/** Word (DOCX) → PDF via Google Drive conversion. */
+function wordToPdf_(b64, name) {
+  try {
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', (name || 'document') + '.docx');
+    const file = DriveApp.createFile(blob);
+    const converted = Drive.Files.copy({ title: (name || 'document'), mimeType: 'application/pdf' }, file.getId(), { convert: true });
+    const pdf = DriveApp.getFileById(converted.id).getAs('application/pdf');
+    const b64p = Utilities.base64Encode(pdf.getBytes());
+    try { DriveApp.getFileById(file.getId()).setTrashed(true); } catch (e) {}
+    try { DriveApp.getFileById(converted.id).setTrashed(true); } catch (e) {}
+    return { name: (name || 'document') + '.pdf', b64: b64p, text: 'PDF diyaar' };
+  } catch (e) {
+    console.error('wordToPdf_ error:', e.message);
+    return { error: 'Word→PDF khaldan: ' + e.message };
+  }
+}
 function botPdfTool_(a) {
   a = a || {};
   const kind = String(a.kind || 'closings').toLowerCase();
   const from = normDate_(a.from, daysAgo_(1));
   const to = normDate_(a.to, from);
+  if (kind === 'text' || kind === 'text_to_pdf' || kind === 'prompt' || kind === 'prompt_to_pdf') return pdfFromText_(a.title || a.headline || 'Document', a.text || a.content || a.body || '', a.subtitle || '');
   if (kind === 'invoice' || kind === 'inv') return pdfInvoice_(a.invoice || a.ref || '');
   if (kind === 'debtors' || kind === 'deyn' || kind === 'debts') return pdfDebtors_();
   if (kind === 'payments' || kind === 'bixin') return pdfPayments_(from, to);
