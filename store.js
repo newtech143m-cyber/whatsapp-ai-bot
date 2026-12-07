@@ -87,13 +87,16 @@ export async function clearAuth(prefix = '') {
 export async function loadSettings() {
   const { data, error } = await supabase.from('wa_settings').select('data').eq('id', 1).maybeSingle();
   if (error) throw new Error('wa_settings: ' + error.message);
-  const settings = data?.data || null;
+  let settings = data?.data || null;
   // Migration: old default 'silent' → auto-reply (si bot-ku u jawaabo fariimaha)
   if (settings) {
     let changed = false;
     if (settings.mainMode === 'silent') { settings.mainMode = 'auto'; changed = true; }
     if (settings.s2Mode === 'silent') { settings.s2Mode = 'secretary'; changed = true; }
     if (changed) await saveSettings(settings);
+  } else {
+    // Fresh install (no saved row) → auto-reply defaults (not persisted here; index.js merges + saves)
+    settings = { mainMode: 'auto', s2Mode: 'secretary' };
   }
   return settings;
 }
