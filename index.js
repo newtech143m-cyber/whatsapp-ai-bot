@@ -16,7 +16,7 @@ import makeWASocket, {
   makeCacheableSignalKeyStore,
 } from '@whiskeysockets/baileys';
 import * as store from './store.js';
-import { MECO_TOOLS, ADMIN_PROMPT, CUSTOMER_PROMPT, SECRETARY_PROMPT, ASSIST_PROMPT, SOMALI_STYLE, runAgent } from './agent.js';
+import { DUKAAN_TOOLS, ADMIN_PROMPT, CUSTOMER_PROMPT, SECRETARY_PROMPT, ASSIST_PROMPT, SOMALI_STYLE, runAgent } from './agent.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -160,17 +160,17 @@ let db = {
     batchSeconds: 4,       // sug ilbiriqsiyo si fariimaha isku xiga mar loogu jawaabo
     maxAgeMinutes: 10,     // ha ka jawaabin fariimo ka da' weyn tan
     ignoreNumbers: '',     // lambarro bot-ku iska dhaafo (comma)
-    notifyNumbers: '',     // MECO: lambarada lacag-bixinta loogu sheegayo (comma)
-    notifySecret: '',      // MECO: sirta /api/notify (si toos ah ayaa loo sameeyaa)
-    customerReceipts: false, // MECO: rasiid WhatsApp ah u dir macmiilka
-    appAutoReply: true,    // MECO: AI-gu ha ka jawaabo fariimaha app-ka
-    pdfNumbers: '0916928151, 0915191946',   // MECO: PDF-ka lacag-qaadista (xisaab-xirka kadib) — kaliya lambaradan
-    perPaymentNotify: false,                // MECO: lacag kasta fariin gooni ah? (maya — PDF hal mar)
+    notifyNumbers: '',     // SAMAWADE: lambarada lacag-bixinta loogu sheegayo (comma)
+    notifySecret: '',      // SAMAWADE: sirta /api/notify (si toos ah ayaa loo sameeyaa)
+    customerReceipts: false, // SAMAWADE: rasiid WhatsApp ah u dir macmiilka
+    appAutoReply: true,    // SAMAWADE: AI-gu ha ka jawaabo fariimaha app-ka
+    pdfNumbers: '0916928151, 0915191946',   // SAMAWADE: PDF-ka lacag-qaadista (xisaab-xirka kadib) — kaliya lambaradan
+    perPaymentNotify: false,                // SAMAWADE: lacag kasta fariin gooni ah? (maya — PDF hal mar)
     secretaryFor: 'Duale', secretaryFor2: 'Abdinur',
     mainMode: 'silent',    // WhatsApp 1: aamus — kaliya marka milkiiluhu qoro "u jawaab"
     s2Mode: 'silent',      // WhatsApp 2: macaamiisha/dadka kale uma jawaabo — kaliya maamulaha (su'aalaha)
-    useAI: false,          // false = maskaxda af-Soomaaliga ee MECO (key la'aan); true = AI dibadeed (Gemini/OpenRouter)
-    mecoUrl: 'https://script.google.com/macros/s/AKfycbzOAYE9TIE8-xCGYLQEkiJljVAz-pHl5rIaNaB66fEO_lobtmf9R5N-5Ju7axc0H9A_/exec',
+    useAI: false,          // false = maskaxda af-Soomaaliga ee SAMAWADE (key la'aan); true = AI dibadeed (Gemini/OpenRouter)
+    samawadeUrl: 'https://script.google.com/macros/s/AKfycbw6U6ooCwP26sxAWWpZG_FvjWsQhvkMrI0RTvxPMM9MjdMMVfh2wndTC6QGU0ky58-x/exec',
   },
   chats: {},
 };
@@ -276,13 +276,13 @@ function buildHistory(chat) {
   return out;
 }
 
-// Macmiilka WhatsApp-ka → xogtiisa MECO (lambarka telefoonka), 5 daqiiqo cache
+// Macmiilka WhatsApp-ka → xogtiisa SAMAWADE (lambarka telefoonka), 5 daqiiqo cache
 const ctxCache = new Map();
-async function mecoContext(phone) {
-  if (!phone || !db.settings.mecoUrl) return null;
+async function samawadeContext(phone) {
+  if (!phone || !(db.settings.samawadeUrl || db.settings.mecoUrl)) return null;
   const c = ctxCache.get(phone);
   if (c && Date.now() - c.at < 5 * 60 * 1000) return c.ctx;
-  const r = await mecoCall('customer_context', { phone });
+  const r = await samawadeCall('customer_context', { phone });
   const ctx = r && r.found ? r.context : null;
   ctxCache.set(phone, { at: Date.now(), ctx });
   return ctx;
@@ -292,11 +292,11 @@ async function askAI(chat) {
   const messages = buildHistory(chat);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
   const now = new Date().toLocaleString('en-GB', { timeZone: process.env.TZ_NAME || 'Africa/Addis_Ababa' });
-  const ctx = await mecoContext(chat.phone).catch(() => null);
+  const ctx = await samawadeContext(chat.phone).catch(() => null);
   const system = [
     db.settings.systemPrompt,
     SOMALI_STYLE,
-    ctx ? `\n${CUSTOMER_PROMPT}\nMacmiilkan waa macmiil MECO ah. ACCOUNT (xogtiisa dhabta ah — ku jawaab si sax ah):\n${JSON.stringify(ctx, null, 1).slice(0, 6000)}` : '',
+    ctx ? `\n${CUSTOMER_PROMPT}\nMacmiilkan waa macmiil SAMAWADE ah. ACCOUNT (xogtiisa dhabta ah — ku jawaab si sax ah):\n${JSON.stringify(ctx, null, 1).slice(0, 6000)}` : '',
     `\nWaqtiga hadda: ${now}`,
     chat.name ? `Magaca macmiilka (WhatsApp): ${chat.name}` : '',
     knowledge.text ? `\n=== MACLUUMAADKA GANACSIGA (Google Sheet) ===\n${knowledge.text}` : '',
@@ -356,7 +356,7 @@ async function callAI({ provider, model: AI_MODEL, key: AI_KEY, base }, system, 
   }
   // OpenAI-compatible: zen, groq, openrouter, openai
   const j = await postJSON(`${base}/chat/completions`,
-    { Authorization: `Bearer ${AI_KEY}`, 'HTTP-Referer': 'https://meco-power-supply.vercel.app', 'X-Title': 'MECO WhatsApp Bot' },
+    { Authorization: `Bearer ${AI_KEY}`, 'HTTP-Referer': 'https://samawade-general-trading.vercel.app', 'X-Title': 'Samawade WhatsApp Bot' },
     { model: AI_MODEL, max_tokens: 600, temperature: 0.6, messages: [{ role: 'system', content: system }, ...messages] });
   const text = stripThink(j.choices?.[0]?.message?.content || '');
   if (!text) throw new Error('jawaab madhan');
@@ -483,7 +483,7 @@ async function handleMessage(m, type, sid = 'main') {
   if (!text) return;
   const phone = phoneOf(m.key);
 
-  // MECO AI agent: "Message yourself", lambarada maamulaha, ama labada WhatsApp ee bot-ka midba midka kale
+  // SAMAWADE AI agent: "Message yourself", lambarada maamulaha, ama labada WhatsApp ee bot-ka midba midka kale
   if (isAdminMsg(m, phone, sid)) {
     console.log(`📥 admin ${sid} · type=${type} · fromMe=${!!m.key.fromMe} · jid=${jid} · alt=${m.key.remoteJidAlt || '-'}`);
     if (type !== 'notify') return;
@@ -582,7 +582,7 @@ async function startWhatsApp(sid = 'main') {
 function setMainSock() { sock = SES.main.sock; }
 
 // -------------------------------------------------------------
-//  MECO AI agent (maamulaha)
+//  SAMAWADE AI agent (maamulaha)
 // -------------------------------------------------------------
 const userPart = (j) => String(j || '').split('@')[0].split(':')[0];
 function isAdminMsg(m, phone, sid = 'main') {
@@ -594,21 +594,21 @@ function isAdminMsg(m, phone, sid = 'main') {
   return (!!phone && admins.includes(phone)) || admins.includes(userPart(m.key.remoteJid));
 }
 
-async function mecoCall(tool, args) {
-  if (!db.settings.mecoUrl) return { error: 'MECO URL lama gelin (Habaynta → MECO)' };
+async function samawadeCall(tool, args) {
+  const _su = db.settings.samawadeUrl || db.settings.mecoUrl; if (!_su) return { error: 'SAMAWADE URL lama gelin (Habaynta → SAMAWADE)' };
   try {
-    const r = await fetch(db.settings.mecoUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    const r = await fetch(_su, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ wa: db.settings.notifySecret, tool, args }) });
     const txt = await r.text();
-    let j; try { j = JSON.parse(txt); } catch { return { error: 'MECO jawaab khaldan — Code.gs cusub ma la deploy gareeyay? (' + txt.slice(0, 80) + ')' }; }
+    let j; try { j = JSON.parse(txt); } catch { return { error: 'SAMAWADE jawaab khaldan — Code.gs cusub ma la deploy gareeyay? (' + txt.slice(0, 80) + ')' }; }
     return j.ok ? { now: j.now, ...j.data } : { error: j.error };
-  } catch (e) { return { error: 'MECO lama gaari karo: ' + e.message }; }
+  } catch (e) { return { error: 'SAMAWADE lama gaari karo: ' + e.message }; }
 }
 
 function receiptText(d) {
   const p = d.payment, c = d.customer;
   return [
-    '⚡ *MECO POWER SUPPLY*',
+    '🛒 *SAMAWADE GENERAL TRADING COMPANY*',
     '🧾 *RASIID LACAG-BIXIN*',
     '',
     `Rasiid: *${p.Receipt}*`,
@@ -626,29 +626,29 @@ function receiptText(d) {
 
 async function execTool(name, args) {
   if (name === 'send_receipt') {
-    const d = await mecoCall('receipt', args);
+    const d = await samawadeCall('receipt', args);
     if (d.error || d.ambiguous) return d;
     const jid = toJid(d.customer.Phone);
-    if (!jid) return { error: `${d.customer.Name} lambar telefoon kuma diiwaangashana MECO` };
+    if (!jid) return { error: `${d.customer.Name} lambar telefoon kuma diiwaangashana SAMAWADE` };
     if (!ses(outSid()).wa.connected) return { error: 'WhatsApp ma xirna' };
     await sendText(jid, receiptText(d), 'out');   // WhatsApp 2 (haddii uu xiran yahay)
     return { sent: true, to: d.customer.Phone, customer: d.customer.Name, receipt: d.payment.Receipt, amount: d.payment.Amount };
   }
   if (name === 'send_pdf') {
-    const d = await mecoCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter });
+    const d = await samawadeCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter });
     if (d.error) return d;
     if (!d.b64) return { error: 'PDF lama helin' };
     const jid = currentAdminJid || adminJids()[0];
     const id = newId(); ourIds.add(id);
-    await ses(currentAdminSid).sock.sendMessage(jid, { document: Buffer.from(d.b64, 'base64'), mimetype: 'application/pdf', fileName: d.name || 'MECO.pdf' }, { messageId: id });
+    await ses(currentAdminSid).sock.sendMessage(jid, { document: Buffer.from(d.b64, 'base64'), mimetype: 'application/pdf', fileName: d.name || 'SAMAWADE.pdf' }, { messageId: id });
     return { sent: true, file: d.name };
   }
-  if (name === 'reply_customer_app') return mecoCall('chat_reply', { ticketNo: args.ticketNo, query: args.query, body: args.message, from: 'admin' });
-  if (!MECO_TOOLS.some((t) => t.name === name)) return { error: 'Tool lama yaqaan: ' + name };
-  return mecoCall(name, args);
+  if (name === 'reply_customer_app') return samawadeCall('chat_reply', { ticketNo: args.ticketNo, query: args.query, body: args.message, from: 'admin' });
+  if (!DUKAAN_TOOLS.some((t) => t.name === name)) return { error: 'Tool lama yaqaan: ' + name };
+  return samawadeCall(name, args);
 }
 
-// ---- Fariimaha macaamiisha app-ka MECO → WhatsApp-ka maamulaha + AI jawaab → app-ka
+// ---- Fariimaha macaamiisha app-ka SAMAWADE → WhatsApp-ka maamulaha + AI jawaab → app-ka
 // Cidda ogeysiisyada heleysa: lambarada Habaynta; haddii kale WhatsApp 1 (kaaga). Waxaa laga diraa WhatsApp 2 haddii uu xiran yahay (cod/pop-up ayaad helaysaa).
 function adminJids() {
   const l = String(db.settings.notifyNumbers || '').split(',').map(toJid).filter(Boolean);
@@ -667,7 +667,7 @@ function pickSid(jid) {
   if (userPart(jid) === userPart(ses(o).sock?.user?.id) && ses(other).wa.connected) return other;
   return o;
 }
-// 📱 Arrimaha MECO oo kaliya (lacag-bixin, xisaab-xir, warbixinta, fariimaha app-ka MECO) → lambarada ogeysiiska MECO (dhammaantood)
+// 📱 Arrimaha SAMAWADE oo kaliya (lacag-bixin, xisaab-xir, warbixinta, fariimaha app-ka SAMAWADE) → lambarada ogeysiiska SAMAWADE (dhammaantood)
 async function toAdmins(text) {
   if (!ses(outSid()).wa.connected) { adminJids().forEach((jid) => notifyQueue.push({ jid, text })); return; }
   for (const jid of adminJids()) { try { await sendText(jid, text, pickSid(jid)); } catch (e) { notifyQueue.push({ jid, text }); } }
@@ -676,13 +676,13 @@ const appFallbackAt = new Map();
 async function appFallback(x) {
   if (Date.now() - (appFallbackAt.get(x.ticketId) || 0) < 30 * 60 * 1000) return;
   appFallbackAt.set(x.ticketId, Date.now());
-  await mecoCall('chat_reply', { ticketId: x.ticketId, body: 'Fariintaada waa la helay ✅. Maamulaha ayaa dhowaan kuu soo jawaabi doona.', from: 'bot' });
+  await samawadeCall('chat_reply', { ticketId: x.ticketId, body: 'Fariintaada waa la helay ✅. Maamulaha ayaa dhowaan kuu soo jawaabi doona.', from: 'bot' });
 }
 async function handleAppMessage(x) {
   const who = `${x.customer || 'Macmiil'}${x.phone ? ' · ' + x.phone : ''}`;
-  const tag = '📱 *APP-KA MECO* · ' + (x.kind === 'fault' ? '🛠 CILAD · ' : x.escalate ? '🙋 ' : '');
-  await toAdmins(`${tag}*${x.customer || 'Macmiil'}* — app-ka MECO\n📞 ${x.phone || '—'} · ${x.ticketNo}\n\n${x.text}${x.answered ? `\n\n🤖 _Bot-ku wuxuu ugu jawaabay:_\n${x.answered}` : ''}\n\n_↩️ Reply garee fariintan si aad ugu jawaabto app-ka._`);
-  if (x.answered) return;                       // MECO ayaa horay uga jawaabay (salaan, deyn, rasiid, cilad…)
+  const tag = '📱 *APP-KA SAMAWADE* · ' + (x.kind === 'fault' ? '🛠 CILAD · ' : x.escalate ? '🙋 ' : '');
+  await toAdmins(`${tag}*${x.customer || 'Macmiil'}* — app-ka SAMAWADE\n📞 ${x.phone || '—'} · ${x.ticketNo}\n\n${x.text}${x.answered ? `\n\n🤖 _Bot-ku wuxuu ugu jawaabay:_\n${x.answered}` : ''}\n\n_↩️ Reply garee fariintan si aad ugu jawaabto app-ka._`);
+  if (x.answered) return;                       // SAMAWADE ayaa horay uga jawaabay (salaan, deyn, rasiid, cilad…)
   if (db.settings.appAutoReply === false) return appFallback(x);
   // AI jawaab (xogta macmiilkan oo kaliya)
   const hist = [];
@@ -706,42 +706,42 @@ async function handleAppMessage(x) {
   const escalate = /\[ADMIN\]/i.test(answer);
   answer = answer.replace(/\[ADMIN\]/gi, '').trim();
   if (!answer) return;
-  const r = await mecoCall('chat_reply', { ticketId: x.ticketId, body: answer, from: 'bot' });
-  await toAdmins(`🤖 *MECO Bot → ${x.customer}* (${x.ticketNo})\n${answer}${r.error ? '\n\n⚠️ App-ka lama gaarsiin: ' + r.error : ''}${escalate ? '\n\n🙋 *Wuxuu u baahan yahay adiga* — Reply garee fariinta macmiilka si aad ugu jawaabto.' : ''}`);
+  const r = await samawadeCall('chat_reply', { ticketId: x.ticketId, body: answer, from: 'bot' });
+  await toAdmins(`🤖 *Samawade Bot → ${x.customer}* (${x.ticketNo})\n${answer}${r.error ? '\n\n⚠️ App-ka lama gaarsiin: ' + r.error : ''}${escalate ? '\n\n🙋 *Wuxuu u baahan yahay adiga* — Reply garee fariinta macmiilka si aad ugu jawaabto.' : ''}`);
 }
 
 let currentAdminJid = null, currentAdminSid = 'main';
-// 🧠 Maskaxda af-Soomaaliga ee MECO (key la'aan): maamulaha
+// 🧠 Maskaxda af-Soomaaliga ee SAMAWADE (key la'aan): maamulaha
 async function adminEngine(jid, text, sid = 'main') {
   presence(sid, 'composing', jid);
   try {
-    const r = await mecoCall('ask', { role: 'admin', text });
+    const r = await samawadeCall('ask', { role: 'admin', text });
     if (r.error) return sendText(jid, '⚠️ ' + r.error, sid);
     if (r.pdf && r.pdf.b64) {
       const id = newId(); ourIds.add(id);
-      await ses(sid).sock.sendMessage(jid, { document: Buffer.from(r.pdf.b64, 'base64'), mimetype: 'application/pdf', fileName: r.pdf.name || 'MECO.pdf' }, { messageId: id });
+      await ses(sid).sock.sendMessage(jid, { document: Buffer.from(r.pdf.b64, 'base64'), mimetype: 'application/pdf', fileName: r.pdf.name || 'SAMAWADE.pdf' }, { messageId: id });
       return;
     }
     if (r.sendReceipt) {
       const x = r.sendReceipt, to = toJid(x.phone);
-      if (!to) return sendText(jid, `⚠️ ${x.name} lambar telefoon kuma diiwaangashana MECO.`, sid);
-      await sendText(to, ['⚡ *MECO POWER SUPPLY*', '🧾 *RASIID LACAG-BIXIN*', '', `Rasiid: *${x.receipt}*`, `Macmiil: ${x.name}`, `Lacag: *${money(x.amount)}*`, `Hab: ${x.method}`,
+      if (!to) return sendText(jid, `⚠️ ${x.name} lambar telefoon kuma diiwaangashana SAMAWADE.`, sid);
+      await sendText(to, ['🛒 *SAMAWADE GENERAL TRADING COMPANY*', '🧾 *RASIID LACAG-BIXIN*', '', `Rasiid: *${x.receipt}*`, `Macmiil: ${x.name}`, `Lacag: *${money(x.amount)}*`, `Hab: ${x.method}`,
         `Taariikh: ${x.date} ${x.time || ''}`, x.staff ? `Qaaday: ${x.staff}` : '', `Deynta haray: ${money(x.due)}`, '', 'Mahadsanid! ✅', '_Powering Mustaxiil._'].filter((l) => l !== '').join('\n'), 'out');
       return sendText(jid, `✅ Rasiidka ${x.receipt} waxaa loo diray ${x.name} (${x.phone}) — ${ses(outSid()).label}.`, sid);
     }
-    if (r.kind === 'unknown') {   // su'aal guud ama mid aan maskaxdu garan → AI (tools MECO + aqoon guud)
+    if (r.kind === 'unknown') {   // su'aal guud ama mid aan maskaxdu garan → AI (tools SAMAWADE + aqoon guud)
       try {
-        const ans = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined, system: ADMIN_PROMPT + `\nWaqtiga hadda: ${nowTxt()} (Africa/Addis_Ababa).`, history: [{ role: 'user', content: text }], tools: MECO_TOOLS, exec: execTool }));
+        const ans = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined, system: ADMIN_PROMPT + `\nWaqtiga hadda: ${nowTxt()} (Africa/Addis_Ababa).`, history: [{ role: 'user', content: text }], tools: DUKAAN_TOOLS, exec: execTool }));
         if (ans) return sendText(jid, '🤖 ' + ans, sid);
       } catch (e) { console.error('Admin AI:', e.message); }
     }
     return sendText(jid, r.text || '…', sid);
   } finally { presence(sid, 'paused', jid); }
 }
-// 🧠 WhatsApp: caawinaad MECO KALIYA marka fariintu MECO ku saabsan tahay. Qof kasta oo kale (macmiil iyo qof caadi ah):
+// 🧠 WhatsApp: caawinaad SAMAWADE KALIYA marka fariintu SAMAWADE ku saabsan tahay. Qof kasta oo kale (macmiil iyo qof caadi ah):
 //    hal mar "Soo dhawoow, waa xoghayaha <magaca>. Maxaan kaa caawiyaa, mise isaga ayaan kuu gudbiyaa?" — kadibna aamus (adiga ayaa laguu gudbiyaa).
 const nowTxt = () => new Date().toLocaleString('en-GB', { timeZone: process.env.TZ_NAME || 'Africa/Addis_Ababa', hour12: false });
-const MECO_KINDS = ['due', 'credit', 'lastpay', 'history', 'next', 'collect', 'payhow', 'price', 'register', 'contact', 'fault', 'complain'];
+const SAMAWADE_KINDS = ['due', 'credit', 'lastpay', 'history', 'next', 'collect', 'payhow', 'price', 'register', 'contact', 'fault', 'complain'];
 function cleanName(n) {
   const w = String(n || '').replace(/[{(\[].*?[})\]]/g, ' ').replace(/[^\p{L}\s'-]/gu, ' ').trim().split(/\s+/)[0] || '';
   return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '';
@@ -751,27 +751,27 @@ async function customerEngine(chat, key) {
   const pend = [];
   for (let i = chat.messages.length - 1; i >= 0 && chat.messages[i].role === 'user'; i--) pend.unshift(chat.messages[i].text);
   const text = pend.join('\n') || (chat.messages[chat.messages.length - 1] || {}).text || '';
-  let r = await mecoCall('ask', { role: 'customer', phone: chat.mecoPhone || chat.phone, text });
-  if (r.notCustomer) {   // lambarka uu qoraalka ku sheegay ma yahay macmiil MECO?
+  let r = await samawadeCall('ask', { role: 'customer', phone: chat.samawadePhone || chat.phone, text });
+  if (r.notCustomer) {   // lambarka uu qoraalka ku sheegay ma yahay macmiil SAMAWADE?
     const d = text.replace(/\D/g, '');
-    if (d.length >= 9) { const r2 = await mecoCall('ask', { role: 'customer', phone: d, text: 'deyntayda' }); if (!r2.notCustomer && !r2.error) { chat.mecoPhone = d; saveDb(key); r = r2; } }
+    if (d.length >= 9) { const r2 = await samawadeCall('ask', { role: 'customer', phone: d, text: 'deyntayda' }); if (!r2.notCustomer && !r2.error) { chat.samawadePhone = d; saveDb(key); r = r2; } }
   }
-  if (r.error) throw new Error('MECO: ' + r.error);
-  const fromMeco = /\bmeco\b|app-?ka|\bapp\b|appka|korontada mustaxiil/i.test(text);
-  // 0) "Waxaan ka socdaa app-ka MECO" → qaabka MECO
-  if (fromMeco && !MECO_KINDS.includes(r.kind)) {
-    chat.mecoMode = true; saveDb(key);
-    if (!r.notCustomer) { chat.isCustomer = true; const g = await mecoCall('ask', { role: 'customer', phone: chat.mecoPhone || chat.phone, text: 'asc' }); return (g.text || '').replace(/^Wcs ([^!]*)!/, 'Ku soo dhowow MECO POWER SUPPLY, $1!') || 'Ku soo dhowow MECO POWER SUPPLY! 👋 Sideen kuu caawin karaa?'; }
-    return 'Ku soo dhowow MECO POWER SUPPLY! 👋 Fadlan noo soo dir lambarka telefoonka ee ku diiwaangashan MECO, si aan xogtaada (deynta, biilka, lacagihii aad bixisay) kuugu sheegno.';
+  if (r.error) throw new Error('SAMAWADE: ' + r.error);
+  const fromSamawade = /\bmeco\b|app-?ka|\bapp\b|appka|korontada mustaxiil/i.test(text);
+  // 0) "Waxaan ka socdaa app-ka SAMAWADE" → qaabka SAMAWADE
+  if (fromSamawade && !SAMAWADE_KINDS.includes(r.kind)) {
+    chat.samawadeMode = true; saveDb(key);
+    if (!r.notCustomer) { chat.isCustomer = true; const g = await samawadeCall('ask', { role: 'customer', phone: chat.samawadePhone || chat.phone, text: 'asc' }); return (g.text || '').replace(/^Wcs ([^!]*)!/, 'Ku soo dhowow SAMAWADE GENERAL TRADING COMPANY, $1!') || 'Ku soo dhowow SAMAWADE GENERAL TRADING COMPANY! 👋 Sideen kuu caawin karaa?'; }
+    return 'Ku soo dhowow SAMAWADE GENERAL TRADING COMPANY! 👋 Fadlan noo soo dir lambarka telefoonka ee ku diiwaangashan SAMAWADE, si aan xogtaada (deynta, biilka, lacagihii aad bixisay) kuugu sheegno.';
   }
-  // 1) Fariintu MECO ma ku saabsan tahay? → caawinaad MECO (xogta dhabta ah)
-  if (MECO_KINDS.includes(r.kind)) {
+  // 1) Fariintu SAMAWADE ma ku saabsan tahay? → caawinaad SAMAWADE (xogta dhabta ah)
+  if (SAMAWADE_KINDS.includes(r.kind)) {
     if (!r.notCustomer) chat.isCustomer = true;
     if ((r.escalate || r.kind === 'fault') && !chat.test) { chat.needsHuman = true; saveDb(key); }   // 🔒 cid kale looma gudbinayo
     return r.text;
   }
-  // Macmiil MECO oo qaabka MECO ku jira → su'aalaha kale AI (xogtiisa)
-  if (chat.mecoMode && !r.notCustomer && r.kind !== 'greet') {
+  // Macmiil SAMAWADE oo qaabka SAMAWADE ku jira → su'aalaha kale AI (xogtiisa)
+  if (chat.samawadeMode && !r.notCustomer && r.kind !== 'greet') {
     try {
       const sys = CUSTOMER_PROMPT + `\nWaqtiga hadda: ${nowTxt()}\nMagaca macmiilka: ${r.customer || chat.name}\nACCOUNT:\n${JSON.stringify(r.context || {}, null, 1).slice(0, 6000)}\nSu'aalaha guud (diin, taariikh, aqoon) sidoo kale si sax ah uga jawaab.`;
       return (await tryModels((cfg) => callAI(cfg, sys, buildHistory(chat)), true)).replace(/\[ADMIN\]/gi, '').trim();
@@ -779,7 +779,7 @@ async function customerEngine(chat, key) {
   }
   // 2) WhatsApp 2 (lambarka su'aalaha): wax kasta oo kale → AI (salaan xoghaye la'aan)
   if (chat.sid === 's2' && db.settings.s2Mode !== 'secretary') return assistReply(chat, key);
-  // 3) Wax kale (salaan, sheeko gaar ah, su'aal aan MECO ahayn) → xoghaye
+  // 3) Wax kale (salaan, sheeko gaar ah, su'aal aan SAMAWADE ahayn) → xoghaye
   return secretaryReply(chat, key, text);
 }
 async function assistReply(chat, key) {
@@ -799,13 +799,13 @@ async function ownerCommand(chat, instruction) {
     const owner = ownerName(chat.sid);
     let ctx = null;
     const lastUser = [...chat.messages].reverse().find((m) => m.role === 'user');
-    if (!instruction && lastUser) {   // tilmaan la'aan: haddii su'aashu MECO tahay → xogta dhabta ah
-      const r = await mecoCall('ask', { role: 'customer', phone: chat.mecoPhone || chat.phone, text: lastUser.text });
+    if (!instruction && lastUser) {   // tilmaan la'aan: haddii su'aashu SAMAWADE tahay → xogta dhabta ah
+      const r = await samawadeCall('ask', { role: 'customer', phone: chat.samawadePhone || chat.phone, text: lastUser.text });
       if (!r.notCustomer && !r.error) ctx = r.context;
-      if (MECO_KINDS.includes(r.kind) && r.text) { await sendText(jid, r.text, chat.sid); addMessage(chat, 'assistant', r.text); return; }
+      if (SAMAWADE_KINDS.includes(r.kind) && r.text) { await sendText(jid, r.text, chat.sid); addMessage(chat, 'assistant', r.text); return; }
     }
     const sys = ASSIST_PROMPT(owner) + `\nWaqtiga hadda: ${nowTxt()}\nMagaca qofka: ${chat.name || '—'}` +
-      (ctx ? `\nQofkani waa macmiil MECO. ACCOUNT:\n${JSON.stringify(ctx, null, 1).slice(0, 5000)}` : '') +
+      (ctx ? `\nQofkani waa macmiil SAMAWADE. ACCOUNT:\n${JSON.stringify(ctx, null, 1).slice(0, 5000)}` : '') +
       (instruction ? `\n\nTILMAANTA ${owner.toUpperCase()} (raac si sax ah, adigoo u jawaabaya qofka sidii ${owner} oo kale — ha sheegin in tilmaan lagu siiyay): ${instruction}` : `\n\nU jawaab fariintii u dambeysay ee qofka.`);
     const a = (await tryModels((cfg) => callAI(cfg, sys, buildHistory(chat).length ? buildHistory(chat) : [{ role: 'user', content: lastUser?.text || 'Salaan' }]), true)).replace(/\[ADMIN\]/gi, '').trim();
     if (a) { await sendText(jid, a, chat.sid); addMessage(chat, 'assistant', a); }
@@ -860,7 +860,7 @@ async function handleAdmin(jid, text, m, sid = 'main') {
   const jm = text.match(/^\/j\s+(CK-\d+)\s+([\s\S]+)$/i);
   if (jm) { ck = jm[1]; body = jm[2]; }
   if (ck && !/^\/?(reset|cusub|clear)$/i.test(text.trim())) {
-    const r = await mecoCall('chat_reply', { ticketNo: ck.toUpperCase(), body, from: 'admin' });
+    const r = await samawadeCall('chat_reply', { ticketNo: ck.toUpperCase(), body, from: 'admin' });
     return sendText(jid, r.error ? '⚠️ Lama dirin: ' + r.error : `✅ Waa loo diray *${r.customer}* (app-ka · ${r.ticketNo})`, sid);
   }
   // 🔇 WhatsApp 1 aamus (mainMode: silent) → macaamiisha lama jawaabo, laakiin "Message yourself" (lambarka bot-ka laftiisa) had iyo jeer waa la jawaabaa
@@ -883,7 +883,7 @@ async function handleAdmin(jid, text, m, sid = 'main') {
   try {
     const now = new Date().toLocaleString('en-GB', { timeZone: process.env.TZ_NAME || 'Africa/Addis_Ababa', hour12: false });
     const answer = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined,
-      system: ADMIN_PROMPT + `\nWaqtiga hadda: ${now} (Africa/Addis_Ababa).`, history: h, tools: MECO_TOOLS, exec: execTool }));
+      system: ADMIN_PROMPT + `\nWaqtiga hadda: ${now} (Africa/Addis_Ababa).`, history: h, tools: DUKAAN_TOOLS, exec: execTool }));
     const reply = answer || '…';
     h.push({ role: 'assistant', content: reply });
     await sendText(jid, '🤖 ' + reply, sid);
@@ -895,7 +895,7 @@ async function handleAdmin(jid, text, m, sid = 'main') {
 }
 
 // -------------------------------------------------------------
-//  MECO ogeysiisyada
+//  SAMAWADE ogeysiisyada
 // -------------------------------------------------------------
 const notifyQueue = [];
 const toJid = (num) => {
@@ -920,7 +920,7 @@ function buildNotifications(b) {
   let text = b.text ? String(b.text) : '';
   if (!text && b.type === 'payment') {
     text = [
-      '⚡ *MECO POWER SUPPLY*',
+      '🛒 *SAMAWADE GENERAL TRADING COMPANY*',
       '💰 *Lacag la qaaday*',
       '',
       `👤 Macmiil: ${b.customer || '-'}${b.phone ? ' (' + b.phone + ')' : ''}`,
@@ -939,7 +939,7 @@ function buildNotifications(b) {
   if (b.type === 'payment' && db.settings.customerReceipts && b.phone) {
     const jid = toJid(b.phone);
     if (jid) out.push({ jid, text: [
-      '⚡ *MECO POWER SUPPLY*',
+      '🛒 *SAMAWADE GENERAL TRADING COMPANY*',
       `Mahadsanid ${b.customer || ''}! ✅`,
       `Lacagtaada *${money(b.amount)}* (${b.method || ''}) waa la helay.`,
       b.receipt ? `🧾 Rasiid: ${b.receipt}` : '',
@@ -959,7 +959,7 @@ function schedulePaymentsPdf(b) {
 }
 async function sendPaymentsPdf(b = {}) {
   const day = b.from || new Date().toLocaleDateString('en-CA', { timeZone: process.env.TZ_NAME || 'Africa/Addis_Ababa' });
-  const d = await mecoCall('pdf', { kind: 'payments', from: day, to: b.to || day });
+  const d = await samawadeCall('pdf', { kind: 'payments', from: day, to: b.to || day });
   if (d.error || !d.b64) throw new Error(d.error || 'PDF lama helin');
   const to = String(db.settings.pdfNumbers || '').split(',').map(toJid).filter(Boolean);
   for (const jid of to) {
@@ -967,7 +967,7 @@ async function sendPaymentsPdf(b = {}) {
     if (!x.wa.connected) continue;
     const id = newId(); ourIds.add(id);
     await x.sock.sendMessage(jid, { document: Buffer.from(d.b64, 'base64'), mimetype: 'application/pdf', fileName: d.name || `Lacag-bixin_${day}.pdf`,
-      caption: `⚡ MECO POWER SUPPLY\n🧾 Lacag-qaadista ${day.split('-').reverse().join('/')} — dhammaan macaamiisha` }, { messageId: id });
+      caption: `⚡ SAMAWADE GENERAL TRADING COMPANY\n🧾 Lacag-qaadista ${day.split('-').reverse().join('/')} — dhammaan macaamiisha` }, { messageId: id });
     await new Promise((r) => setTimeout(r, 1500));
   }
 }
@@ -1010,7 +1010,7 @@ app.set('trust proxy', true);
 // /health — password la'aan; waxaa isticmaala keep-alive (si Render free uusan u seexan)
 app.get('/health', (req, res) => res.json({ ok: true, connected: wa.connected, uptime: Math.round(process.uptime()) }));
 
-// ---- MECO → WhatsApp: ogeysiisyada lacag-bixinta (password la'aan, sir ayaa lagu xaqiijiyaa)
+// ---- SAMAWADE → WhatsApp: ogeysiisyada lacag-bixinta (password la'aan, sir ayaa lagu xaqiijiyaa)
 app.post('/api/notify', async (req, res) => {
   const b = req.body || {};
   if (!b.secret || b.secret !== db.settings.notifySecret) return res.status(401).json({ ok: false, error: 'Secret khaldan' });
@@ -1018,7 +1018,7 @@ app.post('/api/notify', async (req, res) => {
   const appMsgs = list.filter((x) => x.type === 'app_message');
   appMsgs.forEach((x) => handleAppMessage(x).catch((e) => console.error('App message error:', e.message)));
   const items = list.filter((x) => x.type !== 'app_message').flatMap((x) => buildNotifications(x));
-  if (!items.length && !appMsgs.length && !list.length) return res.status(400).json({ ok: false, error: 'Lambar ama fariin lama helin (eeg Habaynta → MECO)' });
+  if (!items.length && !appMsgs.length && !list.length) return res.status(400).json({ ok: false, error: 'Lambar ama fariin lama helin (eeg Habaynta → SAMAWADE)' });
   for (const it of items) notifyQueue.push(it);
   if (notifyQueue.length > 500) notifyQueue.splice(0, notifyQueue.length - 500);
   await flushNotifyQueue();
@@ -1039,7 +1039,7 @@ app.get('/api/status', (req, res) => {
     connected: wa.connected, qr: wa.qr, me: wa.me, lastError: wa.lastError,
     sessions: Object.values(SES).map((x) => ({ id: x.id, label: x.label, connected: x.wa.connected, qr: x.wa.qr, me: x.wa.me, lastError: x.wa.lastError, pairCode: x.wa.pairCode || null })),
     outFrom: ses(outSid()).label,
-    botEnabled: db.settings.botEnabled, lastAiError: db.settings.lastAiError || '', model: '🧠 Maskaxda MECO + ' + (aiChain().slice(0, 1).map((c) => `${c.provider} · ${c.model}`)[0] || 'AI ma jiro'),
+    botEnabled: db.settings.botEnabled, lastAiError: db.settings.lastAiError || '', model: '🧠 Maskaxda SAMAWADE + ' + (aiChain().slice(0, 1).map((c) => `${c.provider} · ${c.model}`)[0] || 'AI ma jiro'),
     sheet: { configured: !!SHEET_URL, ...knowledge, text: undefined, chars: knowledge.text.length },
     stats: {
       chats: chats.length,
@@ -1123,7 +1123,7 @@ app.post('/api/settings', (req, res) => {
     ...(s.secretaryFor !== undefined && { secretaryFor: String(s.secretaryFor).trim() }),
     ...(s.secretaryFor2 !== undefined && { secretaryFor2: String(s.secretaryFor2).trim() }),
     ...(s.pdfNumbers !== undefined && { pdfNumbers: String(s.pdfNumbers) }),
-    ...(s.mecoUrl !== undefined && { mecoUrl: String(s.mecoUrl).trim() }),
+    ...((s.samawadeUrl !== undefined || s.mecoUrl !== undefined) && { samawadeUrl: String((s.samawadeUrl !== undefined ? s.samawadeUrl : s.mecoUrl)).trim() }),
     ...(s.aiProvider && PROVIDERS[s.aiProvider] && { aiProvider: s.aiProvider }),
     ...(s.aiModel !== undefined && { aiModel: String(s.aiModel).trim() }),
     ...(s.aiKey && !String(s.aiKey).startsWith('••') && { aiKey: String(s.aiKey).trim() }),
@@ -1158,7 +1158,7 @@ app.post('/api/agent/test', async (req, res) => {
   try {
     const h = (req.body.messages || []).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
     const answer = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined,
-      system: ADMIN_PROMPT, history: h, tools: MECO_TOOLS.filter((t) => t.name !== 'send_receipt'), exec: execTool }));
+      system: ADMIN_PROMPT, history: h, tools: DUKAAN_TOOLS.filter((t) => t.name !== 'send_receipt'), exec: execTool }));
     res.json({ answer });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
