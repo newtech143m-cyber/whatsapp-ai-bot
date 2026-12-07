@@ -635,7 +635,22 @@ async function execTool(name, args) {
     return { sent: true, to: d.customer.Phone, customer: d.customer.Name, receipt: d.payment.Receipt, amount: d.payment.Amount };
   }
   if (name === 'send_pdf') {
-    const d = await samawadeCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter, branch: args.branch });
+    const d = await samawadeCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter, branch: args.branch, invoice: args.invoice, ref: args.ref });
+    if (d.error) return d;
+    const jid = currentAdminJid || adminJids()[0];
+    // Haddii JPEG la helo (invoice) → sawir ahaan u dir
+    if (d.jpeg) {
+      const id = newId(); ourIds.add(id);
+      await ses(currentAdminSid).sock.sendMessage(jid, { image: Buffer.from(d.jpeg, 'base64'), mimetype: 'image/jpeg', caption: d.name || 'SAMAWADE' }, { messageId: id });
+      return { sent: true, file: d.jpegName || d.name, type: 'image' };
+    }
+    if (!d.b64) return { error: 'PDF lama helin' };
+    const id = newId(); ourIds.add(id);
+    await ses(currentAdminSid).sock.sendMessage(jid, { document: Buffer.from(d.b64, 'base64'), mimetype: 'application/pdf', fileName: d.name || 'SAMAWADE.pdf' }, { messageId: id });
+    return { sent: true, file: d.name };
+  }
+  if (name === 'text_to_pdf') {
+    const d = await samawadeCall('pdf', { kind: 'text', title: args.title, text: args.text, subtitle: args.subtitle });
     if (d.error) return d;
     if (!d.b64) return { error: 'PDF lama helin' };
     const jid = currentAdminJid || adminJids()[0];
