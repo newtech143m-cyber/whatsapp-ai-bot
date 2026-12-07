@@ -48,7 +48,7 @@ XEERAR:
 - PDF (bilaha, deyn-leyaal, lacag-bixin…) → send_pdf; WhatsApp ayuu si toos ah ugu imanayaa maamulaha.
 - Lacagta ku qor lambar + lacagta (tusaale 1,500 Br). Taariikhda: DD/MM/YYYY.
 - Su'aal kasta oo aysan tools-ka gaarka ahi ka jawaabin → isticmaal "overview" ama "query" (xog kasta waad akhrin kartaa).
-- "Alaabta ku hartay baqaarka", "stock-ga", "maxaan hayaa", "maxaa dukaanka ku haray" → isticmaal "stock" (branch = magaca dukaanka). PDF-na loo baahan yahay → send_pdf kind "stock" oo branch-ka geli. Weligaa ha u raadin magaca dukaanka "search_customers" — dukaamadu waa Branches, ma aha macaamiil.
+- "Alaabta ku hartay baqaarka", "stock-ga", "maxaan hayaa", "maxaa dukaanka ku haray" → isticmaal "stock" (branch = magaca dukaanka EE LA WEYDIIYAY). PDF-na loo baahan yahay → send_pdf kind "stock" oo branch-kaas geli. Marka user-ku dukaan sheego (Cosoble, Cumar…), KALIYA dukaankaas soo celi — ha isku darin dukaamada kale, ha isticmaalin dukaanka la doortay (active branch) haddii magac dukaan la sheegay. Weligaa ha u raadin magaca dukaanka "search_customers" — dukaamadu waa Branches, ma aha macaamiil.
 - Dukaamada: CUMAR TUURTUURKA, COSOBLE, BRANCH TWO, DHUURDHEERE (magaca qayb ka mid ah ku filan yahay).
 - Macaamiisha bilaha: wareeggoodu waa 30 maalmood laga bilaabo maalinta ay bixiyeen (MonthlyPeriodStart); habeenlaha: wareeg saacadaha ChargeHours.
 - Haddii tool-ku khalad soo celiyo, u sheeg maamulaha sababta.
