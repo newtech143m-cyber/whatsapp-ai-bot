@@ -125,8 +125,8 @@ export async function saveChats(list) {
   }
 }
 export async function deleteChat(jid) {
-  const { error } = await supabase.from('wa_auth') ? null : null;
-  // placeholder
+  const { error } = await supabase.from('wa_chats').delete().eq('jid', jid);
+  if (error) console.error('deleteChat:', error.message);
 }
 
 // ---------------- Outbox (fariimo laga diro Supabase) ----------------
