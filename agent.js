@@ -20,12 +20,12 @@ export const DUKAAN_TOOLS = [
     parameters: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } } },
   { name: 'open_tickets', description: 'Ciladaha (tickets) macaamiisha ee furan.', parameters: { type: 'object', properties: {} } },
   { name: 'overview', description: 'Guudmar SAMAWADE: tirada macaamiisha, deynta guud, ururinta maanta iyo bishan, kaydka, shaqaalaha, dejinta.', parameters: { type: 'object', properties: {} } },
-  { name: 'query', description: 'Akhris guud oo xog kasta SAMAWADE ah haddii tools-ka kale aanay ku filnayn. sheet: Customers, Payments, Invoices, Closings, Expenses, Employees, Tickets, TicketMsgs, News, Users, Notifications.',
+  { name: 'stock', description: 'Alaabta ku hartay baqaarka dukaan gaar ah (stock-ga hadda), iyo waxa laga iibiyay iyo waxa soo galay maalin gaar ah. Isticmaal MARKA KASTA marka la weydiiyo "alaabta ku hartay", "baqaarka", "stock-ga", "maxaan hayaa", "alaabta dukaanka". branch = magaca dukaanka (tusaale "Cosoble", "Cumar Tuurtuurka", "Branch Two"); haddii la\'aan → dukaanka la doortay.', parameters: { type: 'object', properties: { branch: { type: 'string', description: 'Magaca dukaanka (Cosoble, Cumar Tuurtuurka, Branch Two, Dhuurdheere…)' }, date: { type: 'string', description: 'YYYY-MM-DD (iibka/soo-gelinta maalintaas; la\'aan = xalay)' }, query: { type: 'string', description: 'Magaca dukaanka haddii branch la\'aan' } } } },
+  { name: 'query', description: 'Akhris guud oo xog kasta SAMAWADE ah haddii tools-ka kale aanay ku filnayn. sheet: Customers, Sales, SaleItems, Products, ProductStock, ProductPrices, Purchases, PurchaseItems, Transfers, TransferItems, Treasury, CustomerLedger, SupplierLedger, Suppliers, StockMoves, Users, Branches, Categories, Settings.',
     parameters: { type: 'object', properties: { sheet: { type: 'string' }, contains: { type: 'string', description: 'Qoraal lagu raadinayo (magac, lambar, rasiid…)' }, field: { type: 'string' }, equals: { type: 'string' }, from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' }, limit: { type: 'number' } }, required: ['sheet'] } },
   { name: 'reply_customer_app', description: 'U dir fariin macmiil gudaha app-ka SAMAWADE (sheekada WhatsApp Bot-ka ee app-ka). Kaliya marka maamuluhu codsado.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: 'Magaca/telefoonka macmiilka' }, ticketNo: { type: 'string', description: 'CK-xxxxx haddii la yaqaan' }, message: { type: 'string' } }, required: ['message'] } },
-  { name: 'send_pdf', description: 'U soo dir maamulaha PDF WhatsApp ahaan. kind: monthly (macaamiisha bilaha — bilaabay, dhammaanaya, maalmo haray, deyn), debtors (deyn-leyaasha), payments (lacag-bixinta muddo), closings, treasury, invoices.',
-    parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['monthly', 'debtors', 'payments', 'closings', 'treasury', 'invoices'] }, from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' }, filter: { type: 'string', enum: ['due', 'paid'], description: 'monthly: due = deyn leh, paid = bixiyay' } }, required: ['kind'] } },
+    { name: 'send_pdf', description: 'U soo dir maamulaha PDF WhatsApp ahaan. kind: stock (alaabta ku hartay baqaarka dukaan — branch geli), day (iibka + rarada maalinta), sales (iibka), loads (rarada), debtors (deyn-leyaasha), payments (lacag-bixinta muddo), treasury (qasnadda), monthly (soo-koobka 30 maalmood), invoices (rasiid).', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['stock', 'day', 'sales', 'loads', 'debtors', 'payments', 'treasury', 'monthly', 'invoices'] }, branch: { type: 'string', description: 'stock: magaca dukaanka (Cosoble…)' }, from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' }, filter: { type: 'string', enum: ['due', 'paid'], description: 'monthly: due = deyn leh, paid = bixiyay' } }, required: ['kind'] } },
   { name: 'send_receipt', description: 'U DIR macmiilka rasiidkiisa WhatsApp ahaan (bixintii u dambeysay ama rasiid lambar gaar ah). Kaliya marka admin-ku si cad u codsado.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: 'Magaca/telefoonka macmiilka' }, id: { type: 'string' }, receipt: { type: 'string', description: 'RC-xxxxx (ikhtiyaari)' } } } },
 ];
@@ -48,6 +48,8 @@ XEERAR:
 - PDF (bilaha, deyn-leyaal, lacag-bixin…) → send_pdf; WhatsApp ayuu si toos ah ugu imanayaa maamulaha.
 - Lacagta ku qor lambar + lacagta (tusaale 1,500 Br). Taariikhda: DD/MM/YYYY.
 - Su'aal kasta oo aysan tools-ka gaarka ahi ka jawaabin → isticmaal "overview" ama "query" (xog kasta waad akhrin kartaa).
+- "Alaabta ku hartay baqaarka", "stock-ga", "maxaan hayaa", "maxaa dukaanka ku haray" → isticmaal "stock" (branch = magaca dukaanka). PDF-na loo baahan yahay → send_pdf kind "stock" oo branch-ka geli. Weligaa ha u raadin magaca dukaanka "search_customers" — dukaamadu waa Branches, ma aha macaamiil.
+- Dukaamada: CUMAR TUURTUURKA, COSOBLE, BRANCH TWO, DHUURDHEERE (magaca qayb ka mid ah ku filan yahay).
 - Macaamiisha bilaha: wareeggoodu waa 30 maalmood laga bilaabo maalinta ay bixiyeen (MonthlyPeriodStart); habeenlaha: wareeg saacadaha ChargeHours.
 - Haddii tool-ku khalad soo celiyo, u sheeg maamulaha sababta.
 - Su'aalaha aan SAMAWADE ahayn (aqoon guud, xisaab, qoraal, talo, turjumaad, iwm.) — si buuxda oo sax ah uga jawaab aqoontaada, af-Soomaali heer sare ah.`;
@@ -121,11 +123,11 @@ export async function runAgent({ provider, model, key, base, system, history, to
         return text;
       }
       contents.push({ role: 'model', parts });
-      const responses = [];
-      for (const p of calls) {
+      // Tools-ka oo dhan hal mar (parallel) — jawaabtu way dhaqso badnaataa.
+      const responses = await Promise.all(calls.map(async (p) => {
         const result = await exec(p.functionCall.name, p.functionCall.args || {});
-        responses.push({ functionResponse: { name: p.functionCall.name, response: { result } } });
-      }
+        return { functionResponse: { name: p.functionCall.name, response: { result } } };
+      }));
       contents.push({ role: 'user', parts: responses });
     }
     return 'Waan ka xumahay, su\'aashan aad bay u adag tahay — fadlan si kale u weydii.';
@@ -140,8 +142,7 @@ export async function runAgent({ provider, model, key, base, system, history, to
       const uses = (j.content || []).filter((b) => b.type === 'tool_use');
       if (!uses.length) return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
       messages.push({ role: 'assistant', content: j.content });
-      const results = [];
-      for (const u of uses) results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(await exec(u.name, u.input || {})) });
+      const results = await Promise.all(uses.map(async (u) => ({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(await exec(u.name, u.input || {})) })));
       messages.push({ role: 'user', content: results });
     }
     return 'Waan ka xumahay, fadlan su\'aasha si kale u weydii.';
@@ -157,10 +158,11 @@ export async function runAgent({ provider, model, key, base, system, history, to
     const msg = j.choices?.[0]?.message || {};
     if (!msg.tool_calls?.length) return (msg.content || '').trim();
     messages.push(msg);
-    for (const tc of msg.tool_calls) {
+    const outs = await Promise.all(msg.tool_calls.map(async (tc) => {
       let args = {}; try { args = JSON.parse(tc.function.arguments || '{}'); } catch { /* ignore */ }
-      messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(await exec(tc.function.name, args)) });
-    }
+      return { role: 'tool', tool_call_id: tc.id, content: JSON.stringify(await exec(tc.function.name, args)) };
+    }));
+    outs.forEach((o) => messages.push(o));
   }
   return 'Waan ka xumahay, fadlan su\'aasha si kale u weydii.';
 }

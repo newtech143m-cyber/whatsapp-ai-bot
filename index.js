@@ -635,7 +635,7 @@ async function execTool(name, args) {
     return { sent: true, to: d.customer.Phone, customer: d.customer.Name, receipt: d.payment.Receipt, amount: d.payment.Amount };
   }
   if (name === 'send_pdf') {
-    const d = await samawadeCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter });
+    const d = await samawadeCall('pdf', { kind: args.kind || 'monthly', from: args.from, to: args.to, filter: args.filter, branch: args.branch });
     if (d.error) return d;
     if (!d.b64) return { error: 'PDF lama helin' };
     const jid = currentAdminJid || adminJids()[0];
@@ -711,31 +711,29 @@ async function handleAppMessage(x) {
 }
 
 let currentAdminJid = null, currentAdminSid = 'main';
-// 🧠 Maskaxda af-Soomaaliga ee SAMAWADE (key la'aan): maamulaha
+// 🧠 Maamulaha: AI oo tools-ka SAMAWADE wata (xog dhab ah + aqoon guud) — toos, key la'aan GAS-ka looma wareego.
+const adminConvo = new Map();   // sid+jid -> [{role, content}] (sheekada 8 fariinood)
 async function adminEngine(jid, text, sid = 'main') {
   presence(sid, 'composing', jid);
+  const ck = sid + '|' + jid;
+  const hist = adminConvo.get(ck) || [];
   try {
-    const r = await samawadeCall('ask', { role: 'admin', text });
-    if (r.error) return sendText(jid, '⚠️ ' + r.error, sid);
-    if (r.pdf && r.pdf.b64) {
-      const id = newId(); ourIds.add(id);
-      await ses(sid).sock.sendMessage(jid, { document: Buffer.from(r.pdf.b64, 'base64'), mimetype: 'application/pdf', fileName: r.pdf.name || 'SAMAWADE.pdf' }, { messageId: id });
-      return;
+    if (/^\/?(reset|cusub|clear|tirtir)$/i.test(String(text).trim())) {
+      adminConvo.delete(ck);
+      return sendText(jid, '🔄 Sheekada waa la tirtiray.', sid);
     }
-    if (r.sendReceipt) {
-      const x = r.sendReceipt, to = toJid(x.phone);
-      if (!to) return sendText(jid, `⚠️ ${x.name} lambar telefoon kuma diiwaangashana SAMAWADE.`, sid);
-      await sendText(to, ['🛒 *SAMAWADE GENERAL TRADING COMPANY*', '🧾 *RASIID LACAG-BIXIN*', '', `Rasiid: *${x.receipt}*`, `Macmiil: ${x.name}`, `Lacag: *${money(x.amount)}*`, `Hab: ${x.method}`,
-        `Taariikh: ${x.date} ${x.time || ''}`, x.staff ? `Qaaday: ${x.staff}` : '', `Deynta haray: ${money(x.due)}`, '', 'Mahadsanid! ✅', '_Powering Mustaxiil._'].filter((l) => l !== '').join('\n'), 'out');
-      return sendText(jid, `✅ Rasiidka ${x.receipt} waxaa loo diray ${x.name} (${x.phone}) — ${ses(outSid()).label}.`, sid);
+    const ans = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined,
+      system: ADMIN_PROMPT + `\nWaqtiga hadda: ${nowTxt()} (Africa/Addis_Ababa).`, history: [...hist, { role: 'user', content: text }], tools: DUKAAN_TOOLS, exec: execTool, maxSteps: 5 }));
+    if (ans) {
+      hist.push({ role: 'user', content: text }, { role: 'assistant', content: ans });
+      while (hist.length > 16) hist.shift();
+      adminConvo.set(ck, hist);
+      return sendText(jid, '🤖 ' + ans, sid);
     }
-    if (r.kind === 'unknown') {   // su'aal guud ama mid aan maskaxdu garan → AI (tools SAMAWADE + aqoon guud)
-      try {
-        const ans = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined, system: ADMIN_PROMPT + `\nWaqtiga hadda: ${nowTxt()} (Africa/Addis_Ababa).`, history: [{ role: 'user', content: text }], tools: DUKAAN_TOOLS, exec: execTool }));
-        if (ans) return sendText(jid, '🤖 ' + ans, sid);
-      } catch (e) { console.error('Admin AI:', e.message); }
-    }
-    return sendText(jid, r.text || '…', sid);
+    return sendText(jid, '…', sid);
+  } catch (e) {
+    console.error('Admin AI:', e.message);
+    return sendText(jid, '⚠️ AI-ga khalad: ' + e.message, sid).catch(() => {});
   } finally { presence(sid, 'paused', jid); }
 }
 // 🧠 WhatsApp: caawinaad SAMAWADE KALIYA marka fariintu SAMAWADE ku saabsan tahay. Qof kasta oo kale (macmiil iyo qof caadi ah):
