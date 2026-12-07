@@ -848,7 +848,7 @@ async function secretaryReply(chat, key, text) {
   } else {
     // "adiga ila sheekayso" ama su'aal guud → AI (aqoon guud, diin, taariikh, PDF…) — si sax ah oo kooban
     chat.aiChat = true;
-    currentAdminJid = jid; currentAdminSid = chat.sid;
+    currentAdminJid = chat.jid; currentAdminSid = chat.sid;
     try {
       const sys = SECRETARY_PROMPT(owner) + `\nWaqtiga hadda: ${nowTxt()}\nMagaca qofka (WhatsApp): ${chat.name || '—'}\nHorey ayaad isu sheegtay (xoghayaha ${owner}) — ha ku celin. Haddii uu kaa codsado inaad la sheekeysato, si diiran u aqbal oo ka jawaab su'aalihiisa.\nHaddii uu PDF rabo (text to pdf, prompt to pdf, ii samee pdf, ii qor pdf), isticmaal tool-ka text_to_pdf (title + text). AI-gu wuxuu qoraa qoraalka saxda ah, kadibna PDF modern oo headline sax ah leh ayuu u diraa.`;
       answer = await tryModels((cfg) => runAgent({ ...cfg, beforeCall: cfg.provider === 'pollinations' ? pollSlot : undefined,
