@@ -127,7 +127,7 @@
         <h3>🤖 AI-ga (Provider & Key)</h3>
         <div style="font-size:13px;color:var(--m)">OpenCode Zen: key ka hel <b>opencode.ai/zen</b>. Model-yada comma ku kala saar — haddii midka hore xaddid gaaro, kan xiga ayaa si toos ah loo isticmaalayaa.</div>
         <div style="font-size:13px;color:var(--m);margin-top:6px">✅ <b>Pollinations (GPT)</b> — bilaash, key la'aan — ayaa had iyo jeer shaqeynaya. Key-yada hoose waa ikhtiyaari (kayd).</div>
-        <label>Xoghaye: magaca qofka (dadka aan macmiilka MECO ahayn waxaa loo sheegayaa "Waxaan ahay xoghayaha …"). Madhan = magaca WhatsApp-ka</label><input id="sSec" placeholder="WhatsApp 1 — tusaale: Duale"><input id="sSec2" placeholder="WhatsApp 2 — magaca" style="margin-top:6px">
+        <label>Xoghaye: magaca qofka (dadka aan macmiilka SAMAWADE ahayn waxaa loo sheegayaa "Waxaan ahay xoghayaha …"). Madhan = magaca WhatsApp-ka</label><input id="sSec" placeholder="WhatsApp 1 — tusaale: Duale"><input id="sSec2" placeholder="WhatsApp 2 — magaca" style="margin-top:6px">
         <input type="checkbox" id="sUseAI" style="display:none">
         <label>⭐ Google Gemini key — af-Soomaali ugu fiican (bilaash: aistudio.google.com/apikey) <span id="gHint" style="color:var(--g)"></span></label><input id="sGem" type="password" placeholder="AIza… (madhan = ha beddelin)">
         <div style="font-size:12px;color:var(--m);margin-top:6px">Gemini ayaa marka hore la isticmaalayaa (4 model, xaddid kasta gooni); haddii ay dhammaadaan → provider-ka hoose.</div>
@@ -137,16 +137,16 @@
         <div class="row"><button class="btn pri" id="saveAi">💾 Kaydi AI</button></div>
       </div>
       <div class="card" style="grid-column:1/-1;border-color:#1e3a8a">
-        <h3>⚡ MECO POWER SUPPLY — Ogeysiisyada lacag-bixinta</h3>
-        <div style="font-size:13px;color:var(--m)">Mar kasta oo lacag laga qaado macmiil MECO app-ka, WhatsApp ayaa loogu sheegayaa lambarada hoose.</div>
+        <h3>⚡ SAMAWADE GENERAL TRADING COMPANY — Ogeysiisyada lacag-bixinta</h3>
+        <div style="font-size:13px;color:var(--m)">Mar kasta oo lacag laga qaado macmiil SAMAWADE app-ka, WhatsApp ayaa loogu sheegayaa lambarada hoose.</div>
         <label>Lambarada ogeysiiska helaya (comma u kala saar, tusaale 0911223344, 0922334455)</label><input id="sNotify">
         <label>📄 PDF-ka lacag-qaadista (xisaab-xirka kadib, hal mar) — kaliya lambaradan</label><input id="sPdf">
         <label style="display:flex;align-items:center;gap:8px;color:var(--t);font-size:14px;margin-top:14px"><input type="checkbox" id="sReceipt" style="width:auto"> Macmiilka u dir rasiid WhatsApp ah (haddii lambarkiisu jiro)</label>
         <label style="display:flex;align-items:center;gap:8px;color:var(--t);font-size:14px;margin-top:10px"><input type="checkbox" id="sAuto" style="width:auto"> 🤖 AI-gu ha ka jawaabo fariimaha macaamiisha app-ka (adigana WhatsApp ayay kuugu imanayaan)</label>
-        <label>MECO Apps Script URL (/exec) — AI agent-ku halkan ayuu xogta ka akhriyaa</label><input id="sMeco">
+        <label>SAMAWADE Apps Script URL (/exec) — AI agent-ku halkan ayuu xogta ka akhriyaa</label><input id="sSamawade">
         <div style="font-size:12px;color:var(--m);margin-top:8px">🤖 <b>AI agent:</b> WhatsApp-kaaga fur chat-ka <b>"Message yourself"</b> (ama ka soo qor lambarada kor ku qoran) oo weydii: <i>"Cali Xasan caawa ma laga qaaday?"</i>, <i>"yaa caawa aan la bixin?"</i>, <i>"u dir rasiidka Faadumo"</i>, <i>"warbixinta xalay"</i>.</div>
         <div class="row"><button class="btn pri" id="saveNotify">💾 Kaydi</button><button class="btn" id="testNotify">📨 Dir ogeysiis tijaabo ah</button></div>
-        <label>Koodka MECO (Code.gs) ku dheji — URL-ka iyo sirta horay ayaa loogu qoray:</label>
+        <label>Koodka SAMAWADE (Code.gs) ku dheji — URL-ka iyo sirta horay ayaa loogu qoray:</label>
         <pre id="gasSnippet" style="max-height:340px;user-select:all"></pre>
         <div class="row"><button class="btn" id="copyGas">📋 Koobiyee koodka</button></div>
       </div>
@@ -296,11 +296,11 @@ async function loadSettings() {
   $('#gHint').textContent = s.geminiSet ? '✓ ' + s.geminiHint : '⚠️ lama gelin'; $('#sGem').value = '';
   $('#keyHint').textContent = s.aiKeySet ? '✓ la geliyay ' + s.aiKeyHint : '⚠️ lama gelin';
   $('#sModel').value = s.aiModel || ''; $('#sModel').placeholder = s.aiModelDefault || ''; $('#sKey').value = '';
-  $('#sNotify').value = s.notifyNumbers || ''; $('#sPdf').value = s.pdfNumbers || ''; $('#sReceipt').checked = !!s.customerReceipts; $('#sMeco').value = s.mecoUrl || ''; $('#sAuto').checked = s.appAutoReply !== false;
+  $('#sNotify').value = s.notifyNumbers || ''; $('#sPdf').value = s.pdfNumbers || ''; $('#sReceipt').checked = !!s.customerReceipts; $('#sSamawade').value = s.samawadeUrl || s.mecoUrl || ''; $('#sAuto').checked = s.appAutoReply !== false;
   $('#gasSnippet').textContent = gasCode(location.origin, s.notifySecret);
 }
 function gasCode(url, secret) {
-  return `// ===== MECO → WhatsApp (ku dar Code.gs-ka MECO) =====
+  return `// ===== SAMAWADE → WhatsApp (ku dar Code.gs-ka SAMAWADE) =====
 const WA_BOT_URL = '${url}';
 const WA_SECRET  = '${secret}';
 
@@ -341,7 +341,7 @@ $('#saveAi').onclick = async () => {
 };
 $('#sProv').onchange = () => { $('#sModel').value = ''; };
 $('#saveNotify').onclick = async () => {
-  await api('/api/settings', { method: 'POST', body: { notifyNumbers: $('#sNotify').value, pdfNumbers: $('#sPdf').value, customerReceipts: $('#sReceipt').checked, mecoUrl: $('#sMeco').value, appAutoReply: $('#sAuto').checked } });
+  await api('/api/settings', { method: 'POST', body: { notifyNumbers: $('#sNotify').value, pdfNumbers: $('#sPdf').value, customerReceipts: $('#sReceipt').checked, samawadeUrl: $('#sSamawade').value, appAutoReply: $('#sAuto').checked } });
   toast('✅ Waa la kaydiyay');
 };
 $('#testNotify').onclick = async () => {
